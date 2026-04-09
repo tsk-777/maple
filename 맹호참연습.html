@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>맹호참 패턴 연습기 - 이어하기</title>
+    <style>
+        :root {
+            --bg-color: #0d0d15;
+            --node-color: #333;
+            --active-color: #ffd700;
+            --success-color: #00ffcc;
+            --fail-color: #ff4d4d;
+            --line-color: #444;
+        }
+        body { background-color: var(--bg-color); color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; font-family: 'Malgun Gothic', sans-serif; margin: 0; }
+        h2 { margin-bottom: 5px; color: #eee; }
+        p { color: #888; margin-bottom: 30px; font-size: 0.9rem; }
+
+        /* 패턴 컨테이너 */
+        #pattern-area {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            gap: 60px;
+            padding: 40px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 50px;
+            border: 1px solid #333;
+        }
+
+        /* 노드와 선 */
+        .node {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background-color: var(--node-color);
+            border: 3px solid var(--line-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            font-weight: bold;
+            z-index: 2;
+            transition: all 0.2s;
+            color: #ccc;
+        }
+        .node.active { border-color: var(--active-color); color: var(--active-color); box-shadow: 0 0 15px var(--active-color); }
+        .node.completed { border-color: var(--success-color); color: var(--success-color); box-shadow: 0 0 10px var(--success-color); background-color: rgba(0, 255, 204, 0.1); }
+        .node.error { border-color: var(--fail-color); color: var(--fail-color); box-shadow: 0 0 15px var(--fail-color); transform: scale(1.1); }
+
+        .line {
+            position: absolute;
+            height: 4px;
+            background-color: var(--line-color);
+            z-index: 1;
+            width: 65px;
+            transition: background-color 0.3s;
+        }
+        .line.active { background-color: var(--success-color); box-shadow: 0 0 8px var(--success-color); }
+
+        /* 상태창 */
+        #status { margin-top: 30px; font-size: 20px; font-weight: bold; height: 30px; }
+        .info { margin-top: 10px; color: #666; font-size: 0.8rem; }
+    </style>
+</head>
+<body>
+
+    <h2>🐅 맹호참 연격 연습 (이어하기 모드)</h2>
+    <p>틀리면 1초간 정지 후 다시 입력할 수 있습니다.</p>
+
+    <div id="pattern-area">
+        <div id="line1" class="line" style="left: 105px;"></div>
+        <div id="line2" class="line" style="left: 235px;"></div>
+        <div id="line3" class="line" style="left: 365px;"></div>
+
+        <div id="node0" class="node"></div>
+        <div id="node1" class="node"></div>
+        <div id="node2" class="node"></div>
+        <div id="node3" class="node"></div>
+    </div>
+
+    <div id="status">아무 키나 눌러 시작하세요!</div>
+    <div class="info">지원 세트: [1234], [QWER], [ASDF], [ZXCV]</div>
+
+    <script>
+        const keySets = [
+            ['1', '2', '3', '4'],
+            ['Q', 'W', 'E', 'R'],
+            ['A', 'S', 'D', 'F'],
+            ['Z', 'X', 'C', 'V']
+        ];
+
+        let targetSequence = [];
+        let inputIndex = 0;
+        let isReversed = false;
+        let isLocked = false;
+
+        function initPattern() {
+            const selectedSet = [...keySets[Math.floor(Math.random() * keySets.length)]];
+            targetSequence = selectedSet.sort(() => Math.random() - 0.5);
+            
+            inputIndex = 0;
+            isReversed = false;
+            isLocked = false;
+
+            for (let i = 0; i < 4; i++) {
+                const node = document.getElementById(`node${i}`);
+                node.innerText = targetSequence[i];
+                node.className = 'node';
+            }
+            document.querySelectorAll('.line').forEach(l => l.className = 'line');
+            updateStatus("패턴을 입력하세요!", "white");
+        }
+
+        function updateStatus(text, color) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.innerText = text;
+            statusDiv.style.color = color;
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (isLocked) return;
+            if (targetSequence.length === 0) {
+                initPattern();
+                return;
+            }
+
+            const pressedKey = e.key.toUpperCase();
+            
+            // 첫 입력 판단
+            if (inputIndex === 0) {
+                if (pressedKey === targetSequence[0]) {
+                    isReversed = false;
+                    processSuccess();
+                } else if (pressedKey === targetSequence[3]) {
+                    isReversed = true;
+                    processSuccess();
+                } else {
+                    processFail();
+                }
+            } else {
+                // 이후 입력 판단
+                const nextTargetIndex = isReversed ? (3 - inputIndex) : inputIndex;
+                if (pressedKey === targetSequence[nextTargetIndex]) {
+                    processSuccess();
+                } else {
+                    processFail();
+                }
+            }
+        });
+
+        function processSuccess() {
+            const visualIndex = isReversed ? (3 - inputIndex) : inputIndex;
+            const node = document.getElementById(`node${visualIndex}`);
+            node.classList.add('completed');
+            node.classList.remove('error');
+            
+            if (inputIndex > 0) {
+                const lineIndex = isReversed ? (3 - inputIndex) : (inputIndex - 1);
+                document.getElementById(`line${lineIndex + 1}`).classList.add('active');
+            }
+
+            inputIndex++;
+
+            if (inputIndex === 4) {
+                isLocked = true;
+                updateStatus("SUCCESS!", "#00ffcc");
+                setTimeout(initPattern, 800);
+            } else {
+                updateStatus("좋아요! 다음 키...", "#ffd700");
+            }
+        }
+
+        function processFail() {
+            isLocked = true;
+            updateStatus("오입력! 1초 후 다시 시도...", "#ff4d4d");
+            
+            // 현재 틀린 위치의 노드 강조
+            const visualIndex = isReversed ? (3 - inputIndex) : inputIndex;
+            // 만약 첫 입력부터 틀렸다면 방향을 모르므로 일단 아무것도 안하거나 전체 표시 가능
+            // 여기서는 첫 입력 실패 시에도 시각적 피드백을 위해 처리
+            if (inputIndex < 4) {
+                const errorNode = document.getElementById(`node${visualIndex}`);
+                if(errorNode) errorNode.classList.add('error');
+            }
+
+            // 1초 페널티 후 잠금 해제
+            setTimeout(() => {
+                isLocked = false;
+                updateStatus("다시 입력하세요!", "white");
+                const visualIndex = isReversed ? (3 - inputIndex) : inputIndex;
+                const errorNode = document.getElementById(`node${visualIndex}`);
+                if(errorNode) errorNode.classList.remove('error');
+            }, 1000);
+        }
+
+        initPattern();
+    </script>
+</body>
+</html>

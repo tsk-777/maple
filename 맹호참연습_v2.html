@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>맹호참 연습기 - 시선 집중 모드</title>
+    <style>
+        :root {
+            --bg-color: #0d0d15;
+            --node-color: #1a1a2e;
+            --active-color: #ffd700;
+            --success-color: #00ffcc;
+            --fail-color: #ff4d4d;
+            --line-color: #ffffff;
+            --timer-color: #00e5ff;
+        }
+        body { 
+            background-color: var(--bg-color); 
+            color: white; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            height: 100vh; 
+            font-family: 'Malgun Gothic', sans-serif; 
+            margin: 0; 
+            overflow: hidden;
+        }
+
+        /* 타이머 영역 - 상단 배치 */
+        #timer-wrapper { width: 250px; text-align: center; margin-bottom: 10px; margin-top: -50px; }
+        #timer-text { font-size: 1.3rem; font-weight: bold; margin-bottom: 5px; font-variant-numeric: tabular-nums; }
+        #timer-container { width: 100%; height: 5px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; }
+        #timer-bar { 
+            height: 100%; width: 100%; background-color: var(--timer-color); 
+            box-shadow: 0 0 8px var(--timer-color);
+            transform: scaleX(1); transform-origin: center; 
+        }
+
+        /* 컨트롤 영역 */
+        .controls { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 15px; }
+        .btn-group { display: flex; gap: 5px; }
+        .mode-btn, .set-btn { 
+            background: #222; border: 1px solid #444; color: #888; padding: 4px 10px; 
+            cursor: pointer; border-radius: 4px; font-size: 0.75rem;
+        }
+        .mode-btn.active, .set-btn.active { background: #444; color: var(--success-color); border-color: var(--success-color); }
+        #set-selection { display: none; }
+
+        /* 게임 영역 */
+        #game-stage { display: flex; gap: 10px; justify-content: center; align-items: center; min-height: 320px; }
+        .pattern-area { position: relative; width: 280px; height: 280px; background: radial-gradient(circle, rgba(255, 255, 255, 0.02) 0%, transparent 70%); }
+
+        .node {
+            position: absolute; width: 55px; height: 55px; border-radius: 50%;
+            background-color: var(--node-color); border: 2px solid #555;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; font-weight: bold; z-index: 2; color: #fff;
+            transform: translate(-50%, -50%);
+            transition: color 0.1s, border-color 0.1s;
+        }
+        .node.completed { border-color: var(--success-color); color: var(--success-color); box-shadow: 0 0 8px var(--success-color); }
+        .node.error { border-color: var(--fail-color); color: var(--fail-color); box-shadow: 0 0 12px var(--fail-color); }
+
+        .line {
+            position: absolute; height: 3px; background-color: var(--line-color);
+            z-index: 1; transform-origin: left center; pointer-events: none;
+            box-shadow: 0 0 4px rgba(255,255,255,0.4);
+        }
+        .line.active { background-color: var(--success-color); box-shadow: 0 0 10px var(--success-color); height: 4px; }
+
+        /* 하단 정보 영역 */
+        #footer { 
+            position: fixed; 
+            bottom: 20px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            gap: 5px;
+        }
+        .main-title-bottom {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #ffffff;
+            text-shadow: 0 0 8px rgba(0, 229, 255, 0.4);
+        }
+        .dev-info {
+            font-size: 0.85rem;
+            color: #ffffff;
+            font-weight: bold;
+            opacity: 0.7;
+            letter-spacing: 0.5px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="timer-wrapper">
+        <div id="timer-text">3.00</div>
+        <div id="timer-container"><div id="timer-bar"></div></div>
+    </div>
+
+    <div class="controls">
+        <div class="btn-group">
+            <button class="mode-btn" onclick="changeMode(1)">1 PATTERN</button>
+            <button class="mode-btn" onclick="changeMode(2)">2 PATTERNS</button>
+            <button class="mode-btn active" onclick="changeMode(3)">3 PATTERNS</button>
+        </div>
+        <div id="set-selection" class="btn-group">
+            <button class="set-btn active" onclick="changeSet(-1)">RANDOM</button>
+            <button class="set-btn" onclick="changeSet(0)">1234</button>
+            <button class="set-btn" onclick="changeSet(1)">QWER</button>
+            <button class="set-btn" onclick="changeSet(2)">ASDF</button>
+            <button class="set-btn" onclick="changeSet(3)">ZXCV</button>
+        </div>
+    </div>
+
+    <div id="game-stage"></div>
+
+    <div id="footer">
+        <div class="main-title-bottom">악몽선경 맹호참 패턴 연습</div>
+        <div class="dev-info">Developed by @tsk-777 on GitHub</div>
+    </div>
+
+    <script>
+        const keySets = [['1','2','3','4'], ['Q','W','E','R'], ['A','S','D','F'], ['Z','X','C','V']];
+        const koToEn = {'ㅂ':'Q','ㅈ':'W','ㄷ':'E','ㄱ':'R','ㅁ':'A','ㄴ':'S','ㅇ':'D','ㄹ':'F','ㅋ':'Z','ㅌ':'X','ㅊ':'C','ㅍ':'V'};
+        
+        const layouts = [
+            [{x:30,y:30},{x:70,y:30},{x:70,y:70},{x:30,y:70}],
+            [{x:50,y:25},{x:75,y:50},{x:50,y:75},{x:25,y:50}],
+            [{x:30,y:40},{x:50,y:30},{x:40,y:65},{x:70,y:70}]
+        ];
+
+        let activePatternCount = 3;
+        let selectedSetIdx = -1;
+        let patterns = [];
+        let isLocked = false;
+        let activePattern = null; 
+        
+        let timeLeft = 3.00;
+        let timerInterval = null;
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timeLeft = 3.00;
+            const bar = document.getElementById('timer-bar');
+            const text = document.getElementById('timer-text');
+            text.style.color = "white";
+            
+            timerInterval = setInterval(() => {
+                timeLeft -= 0.01;
+                if (timeLeft <= 0) {
+                    timeLeft = 0;
+                    text.style.color = "var(--fail-color)";
+                }
+                text.innerText = timeLeft.toFixed(2);
+                bar.style.transform = `scaleX(${timeLeft / 3})`;
+            }, 10);
+        }
+
+        function changeMode(n) {
+            activePatternCount = n;
+            document.querySelectorAll('.mode-btn').forEach((b, i) => b.classList.toggle('active', i === n-1));
+            document.getElementById('set-selection').style.display = (n === 1) ? 'flex' : 'none';
+            initGame();
+        }
+
+        function changeSet(idx) {
+            selectedSetIdx = idx;
+            document.querySelectorAll('.set-btn').forEach((b, i) => b.classList.toggle('active', i === idx + 1));
+            initGame();
+        }
+
+        function initGame() {
+            const stage = document.getElementById('game-stage');
+            stage.innerHTML = '';
+            patterns = [];
+            activePattern = null;
+            isLocked = false;
+
+            for (let i = 0; i < activePatternCount; i++) {
+                const area = document.createElement('div');
+                area.className = 'pattern-area';
+                area.id = `area-${i}`;
+                stage.appendChild(area);
+
+                let setBase = (activePatternCount === 1 && selectedSetIdx !== -1) ? 
+                              [...keySets[selectedSetIdx]] : 
+                              [...keySets[Math.floor(Math.random() * keySets.length)]];
+                
+                const keys = setBase.sort(() => Math.random() - 0.5);
+                const layout = layouts[Math.floor(Math.random() * layouts.length)];
+                
+                patterns.push({
+                    id: i, keys: keys, layout: layout, inputIdx: 0, isReversed: false, isCleared: false
+                });
+
+                renderPattern(i);
+            }
+            startTimer();
+        }
+
+        function renderPattern(pIdx) {
+            const area = document.getElementById(`area-${pIdx}`);
+            const p = patterns[pIdx];
+            const size = 280;
+
+            p.layout.forEach((pos, i) => {
+                const node = document.createElement('div');
+                node.className = 'node';
+                node.id = `node-${pIdx}-${i}`;
+                node.innerText = p.keys[i];
+                node.style.left = pos.x + "%";
+                node.style.top = pos.y + "%";
+                area.appendChild(node);
+
+                if (i < 3) {
+                    const line = document.createElement('div');
+                    line.className = 'line';
+                    line.id = `line-${pIdx}-${i}`;
+                    const start = p.layout[i], end = p.layout[i+1];
+                    const x1 = (start.x/100)*size, y1 = (start.y/100)*size;
+                    const x2 = (end.x/100)*size, y2 = (end.y/100)*size;
+                    line.style.width = Math.sqrt((x2-x1)**2 + (y2-y1)**2) + "px";
+                    line.style.left = x1 + "px"; line.style.top = y1 + "px";
+                    line.style.transform = `rotate(${Math.atan2(y2-y1, x2-x1)*180/Math.PI}deg)`;
+                    area.appendChild(line);
+                }
+            });
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (isLocked) return;
+            let key = e.key.toUpperCase();
+            if (koToEn[e.key]) key = koToEn[e.key];
+
+            if (!activePattern) {
+                for (let p of patterns) {
+                    if (p.isCleared) continue;
+                    if (key === p.keys[0]) { activePattern = p; p.isReversed = false; success(); return; }
+                    else if (key === p.keys[3]) { activePattern = p; p.isReversed = true; success(); return; }
+                }
+            } else {
+                const target = activePattern.isReversed ? activePattern.keys[3 - activePattern.inputIdx] : activePattern.keys[activePattern.inputIdx];
+                if (key === target) success();
+                else failSingle();
+            }
+        });
+
+        function success() {
+            const p = activePattern;
+            const vIdx = p.isReversed ? (3 - p.inputIdx) : p.inputIdx;
+            document.getElementById(`node-${p.id}-${vIdx}`).classList.add('completed');
+            if (p.inputIdx > 0) {
+                const lIdx = p.isReversed ? (3 - p.inputIdx) : (p.inputIdx - 1);
+                document.getElementById(`line-${p.id}-${lIdx}`).classList.add('active');
+            }
+            p.inputIdx++;
+            if (p.inputIdx === 4) {
+                p.isCleared = true;
+                activePattern = null;
+                if (patterns.every(ptrn => ptrn.isCleared)) {
+                    isLocked = true;
+                    setTimeout(initGame, 400);
+                }
+            }
+        }
+
+        function failSingle() {
+            isLocked = true;
+            const p = activePattern;
+            const vIdx = p.isReversed ? (3 - p.inputIdx) : p.inputIdx;
+            const node = document.getElementById(`node-${p.id}-${vIdx}`);
+            if(node) node.classList.add('error');
+            setTimeout(() => {
+                isLocked = false;
+                if(node) node.classList.remove('error');
+            }, 400);
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
